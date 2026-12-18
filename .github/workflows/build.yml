@@ -1,8 +1,8 @@
-name: Build Fabric Mod
+name: Build Machina Client
 
 on:
   push:
-    branches: [ main, master ]
+    branches: [ "main", "master" ]
   workflow_dispatch:
 
 jobs:
@@ -10,29 +10,50 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - name: Depoyu Klonla
+      - name: Kodlari Cek
         uses: actions/checkout@v4
 
-      - name: Java 21 Kur
+      - name: ZIP Dosyasini Ac ve Klasoru Bul
+        id: unzip-project
+        run: |
+          ZIP_FILE=$(find . -maxdepth 2 -name "*.zip" | head -n 1)
+          if [ -z "$ZIP_FILE" ]; then
+            echo "HATA: Repoda ZIP dosyasi bulunamadi!"
+            exit 1
+          fi
+          mkdir -p extracted_client
+          unzip -q "$ZIP_FILE" -d extracted_client
+          BUILD_FILE=$(find extracted_client -name "build.gradle*" | head -n 1)
+          if [ -z "$BUILD_FILE" ]; then
+            echo "HATA: ZIP icinde build.gradle bulunamadi!"
+            exit 1
+          fi
+          PROJECT_DIR=$(dirname "$BUILD_FILE")
+          echo "project_dir=$PROJECT_DIR" >> $GITHUB_OUTPUT
+          echo "Bulunan proje klasoru: $PROJECT_DIR"
+
+      - name: Java Kurulumu
         uses: actions/setup-java@v4
         with:
           java-version: '21'
           distribution: 'temurin'
 
-      - name: Gradle Kur ve Derle
+      - name: Gradle Kurulumu
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.8'
+          gradle-version: '8.11.1'
 
-      - name: Jar Oluştur
-        run: |
-          BUILD_FILE=$(find . -maxdepth 3 -name "build.gradle" | head -n 1)
-          PROJECT_DIR=$(dirname "$BUILD_FILE")
-          cd "$PROJECT_DIR"
-          gradle build
+      - name: Import Hatasini Otomatik Duzelt
+        working-directory: ${{ steps.unzip-project.outputs.project_dir }}
+        run: find src -name "*.java" -exec sed -i 's/net.minecraft.client.option.ParticlesMode/net.minecraft.particle.ParticlesMode/g' {} +
 
-      - name: Jar Dosyasını Yükle
+      - name: Client JAR Derle
+        working-directory: ${{ steps.unzip-project.outputs.project_dir }}
+        run: gradle build
+
+      - name: JAR Dosyasini Yukle
         uses: actions/upload-artifact@v4
         with:
-          name: HoverTotem-Mod-Jar
-          path: "**/build/libs/*.jar"
+          name: MachinaClient-JAR
+          path: ${{ steps.unzip-project.outputs.project_dir }}/build/libs/*.jar
+          if-no-files-found: error
