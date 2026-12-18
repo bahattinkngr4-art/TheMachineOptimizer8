@@ -24,9 +24,21 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
-      - name: Modu Derle (Build)
+      - name: Modu Hazırla ve Derle
         run: |
-          PROJECT_DIR=$(dirname $(find . -name "build.gradle" | head -n 1))
+          # Depoda zip dosyası varsa otomatik çıkar
+          find . -maxdepth 3 -name "*.zip" -exec unzip -o {} -d extracted_mod \;
+          
+          # build.gradle veya build.gradle.kts dosyasını bul
+          GRADLE_FILE=$(find . \( -name "build.gradle" -o -name "build.gradle.kts" \) | head -n 1)
+          
+          if [ -z "$GRADLE_FILE" ]; then
+            echo "HATA: Proje dosyaları depoda bulunamadı! Mevcut dosyalar:"
+            ls -la
+            exit 1
+          fi
+          
+          PROJECT_DIR=$(dirname "$GRADLE_FILE")
           echo "Proje klasörü bulundu: $PROJECT_DIR"
           cd "$PROJECT_DIR"
           gradle build
